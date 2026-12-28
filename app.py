@@ -1,14 +1,20 @@
+
 import os
 import re
 import secrets
+import threading
+
 from urllib.parse import urlparse
 
 from flask import (
     Flask, render_template, request,
     redirect, url_for, session, flash, abort
 )
+
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash
+
+load_dotenv()
 
 from database import (
     initialize_database,
@@ -19,7 +25,6 @@ from database import (
     get_statistics
 )
 
-load_dotenv()
 
 app = Flask(__name__)
 
@@ -31,6 +36,7 @@ if not app.secret_key and os.getenv("RENDER"):
 if not app.secret_key:
     app.secret_key = secrets.token_hex(32)
 
+
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SECURE=bool(os.getenv("RENDER")),
@@ -38,7 +44,44 @@ app.config.update(
     PERMANENT_SESSION_LIFETIME=3600
 )
 
-initialize_database()
+
+# -------------------------
+# DATABASE INITIALIZATION
+# -------------------------
+
+database_initialized = False
+database_lock = threading.Lock()
+
+
+def ensure_database():
+    global database_initialized
+
+    if database_initialized:
+        return
+
+    with database_lock:
+        if database_initialized:
+            return
+
+        initialize_database()
+        database_initialized = True
+
+
+@app.before_request
+def prepare_database():
+    if request.endpoint == "health":
+        return None
+
+    ensure_database()
+
+
+# -------------------------
+# HEALTH CHECK
+# -------------------------
+
+@app.route("/health")
+def health():
+    return "OK", 200
 
 
 # -------------------------
@@ -130,6 +173,7 @@ def admin_login():
 
         if admin and check_password_hash(admin[2], password):
             session.clear()
+
             session["admin_logged_in"] = True
             session["admin_id"] = admin[0]
             session["admin_username"] = admin[1]
@@ -137,6 +181,7 @@ def admin_login():
             session.permanent = True
 
             flash("Willkommen zurück!", "success")
+
             return redirect(url_for("dashboard"))
 
         flash("Benutzername oder Passwort falsch.", "error")
@@ -147,6 +192,7 @@ def admin_login():
 @app.route("/admin/logout", methods=["POST"])
 def admin_logout():
     session.clear()
+
     flash("Du wurdest abgemeldet.", "success")
 
     return redirect(url_for("admin_login"))
@@ -159,6 +205,7 @@ def admin_logout():
 @app.route("/admin/dashboard")
 def dashboard():
     check = admin_required()
+
     if check:
         return check
 
@@ -177,6 +224,7 @@ def dashboard():
 @app.route("/admin/links/add", methods=["POST"])
 def add_link():
     check = admin_required()
+
     if check:
         return check
 
@@ -208,6 +256,7 @@ def add_link():
         """, (name, link, icon, order))
 
     flash("Social-Media-Link hinzugefügt!", "success")
+
     return redirect(url_for("dashboard"))
 
 
@@ -218,6 +267,7 @@ def add_link():
 @app.route("/admin/links/<int:link_id>/toggle", methods=["POST"])
 def toggle_link(link_id):
     check = admin_required()
+
     if check:
         return check
 
@@ -232,6 +282,7 @@ def toggle_link(link_id):
         """, (link_id,))
 
     flash("Link-Status aktualisiert.", "success")
+
     return redirect(url_for("dashboard"))
 
 
@@ -242,6 +293,7 @@ def toggle_link(link_id):
 @app.route("/admin/links/<int:link_id>/delete", methods=["POST"])
 def delete_link(link_id):
     check = admin_required()
+
     if check:
         return check
 
@@ -252,6 +304,7 @@ def delete_link(link_id):
         )
 
     flash("Link gelöscht.", "success")
+
     return redirect(url_for("dashboard"))
 
 
@@ -262,6 +315,7 @@ def delete_link(link_id):
 @app.route("/admin/profile", methods=["POST"])
 def update_profile():
     check = admin_required()
+
     if check:
         return check
 
@@ -287,6 +341,7 @@ def update_profile():
         """, (name, bio, avatar))
 
     flash("Profil erfolgreich aktualisiert!", "success")
+
     return redirect(url_for("dashboard"))
 
 
