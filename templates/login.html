@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Login | PROXI_22{% endblock %}
+
+{% block content %}
+
+<section class="login-container">
+
+    <div class="login-card">
+
+        <div class="login-icon">
+            <i data-lucide="shield-check"></i>
+        </div>
+
+        <span class="eyebrow">RESTRICTED ACCESS</span>
+
+        <h1>Admin Login</h1>
+
+        <p class="muted">
+            Melde dich an, um PROXI_22 zu verwalten.
+        </p>
+
+        <form method="POST" class="form">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token }}">
+
+            <label>Benutzername</label>
+
+            <input type="text"
+                   name="username"
+                   placeholder="Username"
+                   maxlength="50"
+                   autocomplete="username"
+                   required>
+
+            <label>Passwort</label>
+
+            <input type="password"
+                   name="password"
+                   placeholder="Password"
+                   autocomplete="current-password"
+                   required>
+
+            <button class="button primary full" type="submit">
+                <i data-lucide="log-in"></i>
+                Anmelden
+            </button>
+
+        </form>
+
+        <a href="/" class="back-link">
+            ← Zurück zur Website
+        </a>
+
+    </div>
+
+</section>
+
+{% endblock %}
