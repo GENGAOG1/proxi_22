@@ -1,7 +1,9 @@
+
 import os
 import sqlite3
-import libsql
 from contextlib import contextmanager
+
+import turso_serverless
 
 
 def get_connection():
@@ -9,13 +11,14 @@ def get_connection():
     token = os.getenv("TURSO_AUTH_TOKEN")
 
     if url and token:
-        return libsql.connect(
-            database=url,
+        return turso_serverless.connect(
+            url,
             auth_token=token
         )
 
     return sqlite3.connect(
-        os.getenv("LOCAL_DATABASE", "proxi22.db")
+        os.getenv("LOCAL_DATABASE", "proxi22.db"),
+        timeout=15
     )
 
 
@@ -35,6 +38,7 @@ def database():
 
 def initialize_database():
     with database() as conn:
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS admins (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -76,15 +80,22 @@ def initialize_database():
             VALUES (1, 'PROXI_22', 'Find me everywhere.', '')
         """)
 
-        conn.execute("""
-            INSERT OR IGNORE INTO social_links
-            (name, url, icon, sort_order)
-            VALUES
-            ('YouTube', 'https://youtube.com/', 'youtube', 1),
-            ('TikTok', 'https://tiktok.com/', 'music-2', 2),
-            ('Instagram', 'https://instagram.com/', 'instagram', 3),
-            ('Discord', 'https://discord.com/', 'message-circle', 4)
-        """)
+        default_links = [
+            ("YouTube", "https://youtube.com/", "youtube", 1),
+            ("TikTok", "https://tiktok.com/", "music-2", 2),
+            ("Instagram", "https://instagram.com/", "instagram", 3),
+            ("Discord", "https://discord.com/", "message-circle", 4)
+        ]
+
+        for name, url, icon, order in default_links:
+            conn.execute("""
+                INSERT INTO social_links
+                (name, url, icon, sort_order)
+                SELECT ?, ?, ?, ?
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM social_links WHERE name = ?
+                )
+            """, (name, url, icon, order, name))
 
         username = os.getenv("ADMIN_USERNAME")
         password = os.getenv("ADMIN_PASSWORD")
@@ -113,16 +124,24 @@ def initialize_database():
         if admin_count == 0:
             raise RuntimeError(
                 "No admin exists. Set ADMIN_USERNAME and "
-                "ADMIN_PASSWORD in your environment."
+                "ADMIN_PASSWORD in Render Environment."
             )
 
 
 def get_profile():
     with database() as conn:
-        row = conn.execute(
-            "SELECT display_name, bio, avatar_url "
-            "FROM profile WHERE id = 1"
-        ).fetchone()
+        row = conn.execute("""
+            SELECT display_name, bio, avatar_url
+            FROM profile
+            WHERE id = 1
+        """).fetchone()
+
+    if not row:
+        return {
+            "display_name": "PROXI_22",
+            "bio": "Find me everywhere.",
+            "avatar_url": ""
+        }
 
     return {
         "display_name": row[0],
@@ -172,9 +191,10 @@ def record_view():
 
 def get_statistics():
     with database() as conn:
-        total = conn.execute(
-            "SELECT COALESCE(SUM(views), 0) FROM daily_stats"
-        ).fetchone()[0]
+        total = conn.execute("""
+            SELECT COALESCE(SUM(views), 0)
+            FROM daily_stats
+        """).fetchone()[0]
 
         today = conn.execute("""
             SELECT COALESCE(views, 0)
