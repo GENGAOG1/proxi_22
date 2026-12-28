@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | PROXI_22{% endblock %}
+
+{% block content %}
+
+<section class="dashboard">
+
+    <div class="dashboard-header">
+        <div>
+            <span class="eyebrow">CONTROL CENTER</span>
+            <h1>Dashboard</h1>
+            <p class="muted">
+                Willkommen, {{ session.admin_username }}.
+            </p>
+        </div>
+
+        <form action="{{ url_for('admin_logout') }}"
+              method="POST">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token }}">
+
+            <button class="button secondary" type="submit">
+                <i data-lucide="log-out"></i>
+                Logout
+            </button>
+
+        </form>
+    </div>
+
+    <!-- STATISTICS -->
+
+    <div class="stats-grid">
+
+        <div class="stat-card">
+            <i data-lucide="eye"></i>
+            <span>Besuche insgesamt</span>
+            <strong>{{ stats.total }}</strong>
+        </div>
+
+        <div class="stat-card">
+            <i data-lucide="calendar-days"></i>
+            <span>Heute</span>
+            <strong>{{ stats.today }}</strong>
+        </div>
+
+        <div class="stat-card">
+            <i data-lucide="link"></i>
+            <span>Social Links</span>
+            <strong>{{ links|length }}</strong>
+        </div>
+
+    </div>
+
+    <!-- DAILY CHART -->
+
+    <div class="panel">
+        <div class="panel-heading">
+            <div>
+                <h2>Besucherstatistik</h2>
+                <p class="muted">Letzte 7 Tage</p>
+            </div>
+            <i data-lucide="chart-column"></i>
+        </div>
+
+        {% set maximum = namespace(value=1) %}
+        {% for day, views in stats.days %}
+            {% if views > maximum.value %}
+                {% set maximum.value = views %}
+            {% endif %}
+        {% endfor %}
+
+        <div class="chart">
+
+            {% for day, views in stats.days %}
+
+                <div class="chart-column">
+
+                    <span>{{ views }}</span>
+
+                    <div class="chart-bar"
+                         style="height: {{ [((views / maximum.value) * 100), 100] | min }}%">
+                    </div>
+
+                    <small>{{ day[5:] }}</small>
+
+                </div>
+
+            {% else %}
+
+                <p class="muted">Noch keine Statistik vorhanden.</p>
+
+            {% endfor %}
+
+        </div>
+    </div>
+
+    <!-- PROFILE SETTINGS -->
+
+    <div class="panel">
+
+        <div class="panel-heading">
+            <div>
+                <h2>Profil bearbeiten</h2>
+                <p class="muted">Name, Beschreibung und Avatar</p>
+            </div>
+            <i data-lucide="user-round"></i>
+        </div>
+
+        <form action="{{ url_for('update_profile') }}"
+              method="POST"
+              class="form">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token }}">
+
+            <label>Profilname</label>
+
+            <input type="text"
+                   name="display_name"
+                   value="{{ profile.display_name }}"
+                   maxlength="50"
+                   required>
+
+            <label>Beschreibung</label>
+
+            <textarea name="bio"
+                      maxlength="250"
+                      rows="3">{{ profile.bio }}</textarea>
+
+            <label>Avatar URL</label>
+
+            <input type="url"
+                   name="avatar_url"
+                   value="{{ profile.avatar_url }}"
+                   placeholder="https://example.com/avatar.png">
+
+            <button class="button primary" type="submit">
+                Änderungen speichern
+            </button>
+
+        </form>
+
+    </div>
+
+    <!-- ADD LINK -->
+
+    <div class="panel">
+
+        <div class="panel-heading">
+            <div>
+                <h2>Social Media hinzufügen</h2>
+                <p class="muted">Neues Profil veröffentlichen</p>
+            </div>
+
+            <i data-lucide="plus-circle"></i>
+        </div>
+
+        <form action="{{ url_for('add_link') }}"
+              method="POST"
+              class="form">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token }}">
+
+            <label>Plattform / Name</label>
+
+            <input type="text"
+                   name="name"
+                   placeholder="YouTube"
+                   maxlength="40"
+                   required>
+
+            <label>Profil-URL</label>
+
+            <input type="url"
+                   name="url"
+                   placeholder="https://youtube.com/@username"
+                   required>
+
+            <label>Lucide Icon-Name</label>
+
+            <input type="text"
+                   name="icon"
+                   placeholder="youtube"
+                   maxlength="30">
+
+            <button class="button primary" type="submit">
+                <i data-lucide="plus"></i>
+                Link hinzufügen
+            </button>
+
+        </form>
+
+    </div>
+
+    <!-- MANAGE LINKS -->
+
+    <div class="panel">
+
+        <div class="panel-heading">
+            <div>
+                <h2>Social Media verwalten</h2>
+                <p class="muted">Aktivieren, deaktivieren oder löschen</p>
+            </div>
+
+            <i data-lucide="settings-2"></i>
+        </div>
+
+        <div class="manage-list">
+
+            {% for link in links %}
+
+                <div class="manage-item">
+
+                    <div class="manage-icon">
+                        <i data-lucide="{{ link.icon }}"></i>
+                    </div>
+
+                    <div class="manage-info">
+                        <strong>{{ link.name }}</strong>
+                        <small>
+                            {{ "Aktiv" if link.is_active else "Deaktiviert" }}
+                        </small>
+                    </div>
+
+                    <form action="{{ url_for('toggle_link', link_id=link.id) }}"
+                          method="POST">
+
+                        <input type="hidden"
+                               name="csrf_token"
+                               value="{{ csrf_token }}">
+
+                        <button class="icon-button"
+                                title="Status ändern">
+                            <i data-lucide="power"></i>
+                        </button>
+
+                    </form>
+
+                    <form action="{{ url_for('delete_link', link_id=link.id) }}"
+                          method="POST"
+                          data-confirm="Diesen Link wirklich löschen?">
+
+                        <input type="hidden"
+                               name="csrf_token"
+                               value="{{ csrf_token }}">
+
+                        <button class="icon-button danger"
+                                title="Löschen">
+                            <i data-lucide="trash-2"></i>
+                        </button>
+
+                    </form>
+
+                </div>
+
+            {% else %}
+
+                <p class="muted">Noch keine Links vorhanden.</p>
+
+            {% endfor %}
+
+        </div>
+
+    </div>
+
+    <a href="/" class="button secondary full">
+        <i data-lucide="external-link"></i>
+        Öffentliche Website ansehen
+    </a>
+
+</section>
+
+{% endblock %}
