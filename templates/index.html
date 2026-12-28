@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}{{ profile.display_name }} | Social Hub{% endblock %}
+
+{% block content %}
+
+<section class="hero">
+
+    <div class="avatar-wrapper">
+        {% if profile.avatar_url %}
+            <img src="{{ profile.avatar_url }}"
+                 class="avatar"
+                 alt="Profilbild"
+                 referrerpolicy="no-referrer">
+        {% else %}
+            <div class="avatar avatar-placeholder">
+                {{ profile.display_name[:1] | upper }}
+            </div>
+        {% endif %}
+
+        <span class="online-indicator"></span>
+    </div>
+
+    <div class="hero-label">
+        <span class="pulse"></span>
+        OFFICIAL SOCIAL MEDIA HUB
+    </div>
+
+    <h1>{{ profile.display_name }}</h1>
+
+    <p class="hero-description">
+        {{ profile.bio }}
+    </p>
+
+    <div class="social-section">
+
+        <div class="section-heading">
+            <span>MY SOCIALS</span>
+            <span class="line"></span>
+        </div>
+
+        <div class="social-grid">
+
+            {% for link in links %}
+
+                <a href="{{ link.url }}"
+                   class="social-card"
+                   target="_blank"
+                   rel="noopener noreferrer">
+
+                    <div class="social-icon">
+                        <i data-lucide="{{ link.icon }}"></i>
+                    </div>
+
+                    <div class="social-info">
+                        <strong>{{ link.name }}</strong>
+                        <small>Visit my profile</small>
+                    </div>
+
+                    <i data-lucide="external-link"
+                       class="external-icon"></i>
+
+                </a>
+
+            {% else %}
+
+                <div class="empty-state">
+                    Aktuell sind keine Profile verfügbar.
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    </div>
+
+    <div class="bottom-label">
+        <span>CONNECT WITH ME</span>
+        <span>✦</span>
+        <span>PROXI_22</span>
+    </div>
+
+</section>
+
+{% endblock %}
